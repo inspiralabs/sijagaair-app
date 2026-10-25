@@ -218,7 +218,15 @@ export default function PublicDashboard() {
       </main>
 
       <footer className="border-t border-border bg-card/80 px-4 py-4 text-center text-xs text-muted-foreground backdrop-blur-sm">
-        © {new Date().getFullYear()} SiJagaKali. All rights reserved. Powered by InspiraLabs.
+        © {new Date().getFullYear()} SiJagaKali · Powered by{' '}
+        <a
+          href="https://inspiralabs.id"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-foreground/80 underline-offset-4 transition-colors hover:text-primary hover:underline"
+        >
+          InspiraLabs
+        </a>
       </footer>
     </div>
   );
