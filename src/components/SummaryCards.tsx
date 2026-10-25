@@ -41,15 +41,15 @@ export function SummaryCards({ devices }: SummaryCardsProps) {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       {cards.map((c) => (
-        <Card key={c.label} className="flex items-center gap-3 border-border bg-card p-3.5 sm:p-4">
-          <div className={`rounded-lg bg-secondary p-2 ${c.accent} sm:p-2.5`}>
+        <Card key={c.label} className="flex min-w-0 items-center gap-2.5 border-border bg-card p-3 sm:gap-3 sm:p-4">
+          <div className={`shrink-0 rounded-lg bg-secondary p-2 ${c.accent} sm:p-2.5`}>
             <c.icon className="h-5 w-5 sm:h-6 sm:w-6" />
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{c.label}</p>
-            <p className="text-lg font-bold text-foreground sm:text-xl">{c.value}</p>
+          <div className="min-w-0">
+            <p className="text-[11px] leading-tight text-muted-foreground sm:text-xs">{c.label}</p>
+            <p className="truncate text-base font-bold tabular-nums text-foreground sm:text-xl">{c.value}</p>
           </div>
         </Card>
       ))}
