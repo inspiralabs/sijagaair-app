@@ -5,6 +5,7 @@ import { AlertLog } from '@/components/AlertLog';
 import { SummaryCards } from '@/components/SummaryCards';
 import { DangerAlarm } from '@/components/DangerAlarm';
 import { CctvPanel } from '@/components/CctvPanel';
+import { WaChannelBanner } from '@/components/WaChannelBanner';
 import { Sun, Moon, Volume2, VolumeX, MapPin, Radio } from 'lucide-react';
 import { AppBrandLogo } from '@/components/AppBrandLogo';
 import { Button } from '@/components/ui/button';
@@ -108,6 +109,8 @@ export default function PublicDashboard() {
 
       <main className="mx-auto max-w-7xl space-y-6 p-4 sm:space-y-8 sm:p-6">
         <SummaryCards devices={devices} />
+
+        <WaChannelBanner />
 
         <section
           className="relative overflow-hidden rounded-2xl border border-border/70 bg-card/60 shadow-sm ring-1 ring-black/[0.03] dark:bg-card/50 dark:ring-white/[0.06]"
