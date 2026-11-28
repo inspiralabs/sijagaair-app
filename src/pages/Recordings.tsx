@@ -38,7 +38,7 @@ const todayWIB = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function Recordings() {
-  const { devices } = useLiveData();
+  const { devices, devicesLoaded } = useLiveData();
   const { accessToken } = useAuth();
   const [selectedId, setSelectedId] = useState<string>();
   const [day, setDay] = useState(todayWIB);
@@ -56,7 +56,13 @@ export default function Recordings() {
   useEffect(() => {
     const supabase = getSupabase();
     setPlaying(null);
-    if (!supabase || !deviceId || !day) {
+    if (!devicesLoaded) return;
+    if (!supabase) {
+      setError('');
+      setLoading(false);
+      return;
+    }
+    if (!deviceId || !day) {
       setRows([]);
       setLoading(false);
       return;
@@ -71,7 +77,7 @@ export default function Recordings() {
     return () => {
       cancelled = true;
     };
-  }, [slug, deviceId, day, reloadKey]);
+  }, [slug, deviceId, day, reloadKey, devicesLoaded]);
 
   const play = useCallback(
     async (id: string) => {
@@ -109,31 +115,33 @@ export default function Recordings() {
     <AppLayout>
       <div className="mb-4">
         <h2 className="text-lg font-bold text-foreground">Rekaman CCTV</h2>
-        <p className="text-xs text-muted-foreground">Putar atau unduh rekaman per perangkat dan tanggal</p>
+        <p className="text-sm text-muted-foreground">Putar atau unduh rekaman per perangkat dan tanggal</p>
       </div>
 
       <Card className="mb-4 border-border bg-card p-3">
         <div className="grid gap-2 sm:grid-cols-2 lg:max-w-xl">
           <Select value={deviceId} onValueChange={setSelectedId}>
-            <SelectTrigger className="h-9 text-xs" aria-label="Perangkat"><SelectValue placeholder="Perangkat" /></SelectTrigger>
+            <SelectTrigger className="h-9 text-sm" aria-label="Perangkat"><SelectValue placeholder="Perangkat" /></SelectTrigger>
             <SelectContent>
               {devices.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label="Tanggal" className="h-9 text-xs" />
+          <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label="Tanggal" className="h-9 text-sm" />
         </div>
       </Card>
 
       <Card className="overflow-hidden border-border bg-card">
-        {loading ? (
+        {loading || !devicesLoaded ? (
           <p className="flex items-center justify-center gap-2 px-4 py-10 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Memuat rekaman…
           </p>
-        ) : error ? (
+        ) : error !== null ? (
           <div className="flex flex-col items-center gap-3 px-4 py-10 text-center text-sm text-muted-foreground">
-            <p>Gagal memuat rekaman: {error}</p>
+            <p>{error ? `Gagal memuat rekaman: ${error}` : 'Gagal memuat rekaman.'}</p>
             <Button variant="outline" size="sm" onClick={() => setReloadKey((k) => k + 1)}>Coba lagi</Button>
           </div>
+        ) : !device ? (
+          <p className="px-4 py-10 text-center text-sm text-muted-foreground">Belum ada perangkat.</p>
         ) : rows.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">Belum ada rekaman pada tanggal ini.</p>
         ) : (
@@ -146,13 +154,13 @@ export default function Recordings() {
                 <li key={r.id} className="border-b border-border px-4 py-3 last:border-0">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <span className="font-mono text-sm text-foreground">{time}</span>
-                    <span className={`inline-flex min-w-[5rem] items-center gap-1.5 text-xs ${t.text}`}>
+                    <span className={`inline-flex min-w-[5rem] items-center gap-1.5 text-sm ${t.text}`}>
                       <span className={`h-2 w-2 rounded-full ${t.dot}`} />
                       {t.label}
                     </span>
                     {r.status === 'uploaded' ? (
                       <>
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-sm text-muted-foreground">
                           {r.endedAt ? formatDuration(r.startedAt, r.endedAt) : '—'}
                           {r.bytes != null && ` · ${formatSize(r.bytes)}`}
                         </span>
@@ -180,11 +188,13 @@ export default function Recordings() {
                         </div>
                       </>
                     ) : inProgress ? (
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-sm text-muted-foreground">
                         {r.status === 'recording' ? 'sedang merekam…' : 'sedang diunggah…'}
                       </span>
                     ) : (
-                      <span className="text-xs text-destructive" title={r.error ?? undefined}>gagal diunggah</span>
+                      <span className="text-sm text-destructive" title={r.error ?? undefined}>
+                        {r.error ? `gagal diunggah (${r.error})` : 'gagal diunggah'}
+                      </span>
                     )}
                   </div>
                   {playing?.id === r.id && (

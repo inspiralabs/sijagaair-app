@@ -6,16 +6,18 @@ const mocks = vi.hoisted(() => ({
   fetchRecordings: vi.fn(),
   getClipUrl: vi.fn(),
   toastError: vi.fn(),
+  supabase: { current: {} as object | null },
+  live: { devices: [{ id: 'dev1', name: 'Kali Bojong', deploymentSlug: 'bojong' }] as object[], devicesLoaded: true },
 }));
 
 vi.mock('@/lib/recording/api', () => ({
   fetchRecordings: mocks.fetchRecordings,
   getClipUrl: mocks.getClipUrl,
 }));
-vi.mock('@/lib/supabase', () => ({ getSupabase: () => ({}) }));
+vi.mock('@/lib/supabase', () => ({ getSupabase: () => mocks.supabase.current }));
 vi.mock('@/lib/authContext', () => ({ useAuth: () => ({ accessToken: 'tok' }) }));
 vi.mock('@/lib/liveDataContext', () => ({
-  useLiveData: () => ({ devices: [{ id: 'dev1', name: 'Kali Bojong', deploymentSlug: 'bojong' }] }),
+  useLiveData: () => mocks.live,
 }));
 vi.mock('@/components/AppLayout', () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock('sonner', () => ({ toast: { error: mocks.toastError } }));
@@ -49,6 +51,9 @@ describe('Recordings page', () => {
     mocks.fetchRecordings.mockReset();
     mocks.getClipUrl.mockReset();
     mocks.toastError.mockReset();
+    mocks.supabase.current = {};
+    mocks.live.devices = [{ id: 'dev1', name: 'Kali Bojong', deploymentSlug: 'bojong' }];
+    mocks.live.devicesLoaded = true;
   });
   afterEach(cleanup);
 
@@ -62,7 +67,7 @@ describe('Recordings page', () => {
     expect(await screen.findAllByText('Orang')).toHaveLength(2);
     expect(screen.getByText('Siaga')).toBeInTheDocument();
     expect(screen.getByText('sedang merekam…')).toBeInTheDocument();
-    expect(screen.getByText('gagal diunggah')).toHaveAttribute('title', 'R2 down');
+    expect(screen.getByText('gagal diunggah (R2 down)')).toHaveAttribute('title', 'R2 down');
     expect(screen.getAllByText('14.32')).toHaveLength(3);
     expect(screen.getAllByRole('button', { name: /Putar/ })).toHaveLength(1);
     expect(mocks.fetchRecordings).toHaveBeenCalledWith(expect.anything(), 'bojong', 'dev1', expect.stringMatching(/^\d{4}-\d\d-\d\d$/));
@@ -111,5 +116,28 @@ describe('Recordings page', () => {
     expect(await screen.findByText('Gagal memuat rekaman: boom')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
     expect(await screen.findByText('Belum ada rekaman pada tanggal ini.')).toBeInTheDocument();
+  });
+
+  it('keeps loading while devices are still loading', () => {
+    mocks.live.devices = [];
+    mocks.live.devicesLoaded = false;
+    render(<Recordings />);
+    expect(screen.getByText('Memuat rekaman…')).toBeInTheDocument();
+    expect(screen.queryByText(/Belum ada/)).toBeNull();
+    expect(mocks.fetchRecordings).not.toHaveBeenCalled();
+  });
+
+  it('says there are no devices when the list is empty', async () => {
+    mocks.live.devices = [];
+    render(<Recordings />);
+    expect(await screen.findByText('Belum ada perangkat.')).toBeInTheDocument();
+    expect(screen.queryByText('Belum ada rekaman pada tanggal ini.')).toBeNull();
+  });
+
+  it('shows an error with retry when supabase is not configured', async () => {
+    mocks.supabase.current = null;
+    render(<Recordings />);
+    expect(await screen.findByText('Gagal memuat rekaman.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Coba lagi' })).toBeInTheDocument();
   });
 });
