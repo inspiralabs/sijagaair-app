@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -87,6 +87,26 @@ function toConfig(f: Form): RecConfig {
   };
 }
 
+/** Pesan galat bila isian tidak sah; null bila boleh disimpan. Tidak ada angka kosong yang diubah diam-diam jadi 0. */
+function validate(f: Form): string | null {
+  const num = (v: number) => !Number.isNaN(v);
+  if (!num(f.capGb) || !num(f.kbps)) return 'Isi semua angka dulu.';
+  for (const s of STATUSES) {
+    const { clipMin, everyMin, continuous } = f.patterns[s];
+    if (!num(clipMin) || (!continuous && !num(everyMin))) return 'Isi semua angka dulu.';
+  }
+  for (const s of STATUSES) {
+    const { clipMin, everyMin, continuous } = f.patterns[s];
+    if (clipMin < 0 || clipMin > 60) return `Lama rekam ${STATUS[s].label} 0–60 menit.`;
+    if (continuous) continue;
+    if (everyMin < 1 || everyMin > 240) return `Setiap ${STATUS[s].label} minimal 1 menit, maksimal 240.`;
+    if (clipMin > everyMin) return 'Lama rekam tidak boleh lebih dari jaraknya.';
+  }
+  if (f.capGb < 0 || f.capGb > 20) return 'Batas banjir 0–20 GB per hari.';
+  if (f.kbps < 64 || f.kbps > 8192) return 'Bitrate 64–8192 kbps.';
+  return null;
+}
+
 function Num({ value, onChange, min, max, step, label, className = 'w-16' }: {
   value: number; onChange: (n: number) => void; min: number; max: number; step?: number; label: string; className?: string;
 }) {
@@ -121,7 +141,9 @@ export function CctvRecordingCard({ deviceId, deploymentSlug }: { deviceId: stri
   const [saving, setSaving] = useState(false);
   const [resuming, setResuming] = useState(false);
 
+  const reqId = useRef(0); // hanya respons terbaru yang boleh mengisi form
   const load = useCallback(async () => {
+    const id = ++reqId.current;
     setLoadError(null);
     setSaved(null);
     try {
@@ -131,17 +153,23 @@ export function CctvRecordingCard({ deviceId, deploymentSlug }: { deviceId: stri
         fetchRecConfig(supabase, deploymentSlug, deviceId),
         fetchSiteQuota(supabase, deploymentSlug),
       ]);
+      if (id !== reqId.current) return;
       if (!c) throw new Error('Pengaturan perangkat tidak ditemukan');
       setSaved(c);
       setForm(toForm(c));
       setQuota(q);
     } catch (e) {
+      if (id !== reqId.current) return;
       setLoadError(e instanceof Error ? e.message : 'Gagal memuat');
     }
   }, [deploymentSlug, deviceId]);
 
   useEffect(() => {
     void load();
+    const ref = reqId;
+    return () => {
+      ref.current++; // batalkan muatan yang masih jalan
+    };
   }, [load]);
 
   if (loadError) {
@@ -194,6 +222,8 @@ export function CctvRecordingCard({ deviceId, deploymentSlug }: { deviceId: stri
 
   const handleSave = async () => {
     if (!accessToken) return toast.error('Sesi login tidak ditemukan');
+    const invalid = validate(form);
+    if (invalid) return toast.error(invalid);
     setSaving(true);
     try {
       const cfg = toConfig(form);
@@ -319,7 +349,9 @@ export function CctvRecordingCard({ deviceId, deploymentSlug }: { deviceId: stri
                   <span className="order-4 col-span-2 sm:order-none sm:col-span-1">
                     {s !== 'waspada' && (
                       <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
-                        <Switch checked={p.continuous} onCheckedChange={(continuous) => setPattern(s, { continuous })} aria-label={`${STATUS[s].label}: rekam terus`} />
+                        <Switch checked={p.continuous} onCheckedChange={(continuous) =>
+                          setPattern(s, continuous && !(p.clipMin > 0) ? { continuous, clipMin: 2 } : { continuous })
+                        } aria-label={`${STATUS[s].label}: rekam terus`} />
                         <span className="sm:hidden">Rekam terus</span>
                       </label>
                     )}

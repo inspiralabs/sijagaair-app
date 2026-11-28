@@ -143,4 +143,42 @@ describe('CctvRecordingCard', () => {
     await waitFor(() => expect(api.saveRecSettings).toHaveBeenCalled());
     expect(api.saveRecSettings.mock.calls[0][3]).toMatchObject({ recSiagaEveryMin: 0, recBahayaEveryMin: 0 });
   });
+
+  it('blocks save with a toast when a number field is emptied (no silent 0)', async () => {
+    setup(cfg(), quota());
+    fireEvent.change(await screen.findByLabelText('Jarak rekam Siaga (menit)'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    expect(toastMock.error).toHaveBeenCalledWith('Isi semua angka dulu.');
+    expect(api.saveRecSettings).not.toHaveBeenCalled();
+  });
+
+  it('blocks save when clip is longer than the interval', async () => {
+    setup(cfg(), quota());
+    fireEvent.change(await screen.findByLabelText('Lama rekam Waspada (menit)'), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    expect(toastMock.error).toHaveBeenCalledWith('Lama rekam tidak boleh lebih dari jaraknya.');
+    expect(api.saveRecSettings).not.toHaveBeenCalled();
+  });
+
+  it('turning Terus on with clip 0 sets clip to 2', async () => {
+    setup(cfg({ recSiagaClipMin: 0 }), quota());
+    api.saveRecSettings.mockResolvedValue(undefined);
+    fireEvent.click(await screen.findByRole('switch', { name: 'Siaga: rekam terus' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    await waitFor(() => expect(api.saveRecSettings).toHaveBeenCalled());
+    expect(api.saveRecSettings.mock.calls[0][3]).toMatchObject({ recSiagaClipMin: 2, recSiagaEveryMin: 0 });
+  });
+
+  it('ignores a stale load response after the device changes', async () => {
+    let resolveOld!: (c: RecConfig) => void;
+    api.fetchRecConfig.mockImplementationOnce(() => new Promise<RecConfig>((r) => (resolveOld = r)));
+    api.fetchSiteQuota.mockResolvedValue(quota());
+    const { rerender } = render(<CctvRecordingCard deviceId="old" deploymentSlug="slug" />);
+    api.fetchRecConfig.mockResolvedValueOnce(cfg({ recHumanPostSec: 120 }));
+    rerender(<CctvRecordingCard deviceId="new" deploymentSlug="slug" />);
+    expect(await screen.findByRole('combobox', { name: 'Lama rekam setelah orang pergi' })).toHaveTextContent('2 menit');
+    resolveOld(cfg({ recHumanPostSec: 300 }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('combobox', { name: 'Lama rekam setelah orang pergi' })).toHaveTextContent('2 menit');
+  });
 });
