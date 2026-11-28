@@ -1,10 +1,11 @@
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Server, Bell, FileText, Users, HeartHandshake } from 'lucide-react';
+import { LayoutDashboard, Server, Bell, FileText, Users, HeartHandshake, Film } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/devices', label: 'Perangkat', icon: Server },
+  { to: '/recordings', label: 'Rekaman', icon: Film },
   { to: '/banjir/warga', label: 'Warga', icon: HeartHandshake },
   { to: '/alerts', label: 'Alert', icon: Bell },
   { to: '/logs', label: 'Logs', icon: FileText },

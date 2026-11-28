@@ -1,4 +1,4 @@
-import { LayoutDashboard, Server, Bell, FileText, LogOut, Users, HeartHandshake, ChevronDown } from 'lucide-react';
+import { LayoutDashboard, Server, Bell, FileText, LogOut, Users, HeartHandshake, ChevronDown, Film } from 'lucide-react';
 import { AppBrandLogo } from '@/components/AppBrandLogo';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 const items = [
   { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard },
   { title: 'Perangkat', url: '/devices', icon: Server },
+  { title: 'Rekaman', url: '/recordings', icon: Film },
   { title: 'Peringatan', url: '/alerts', icon: Bell },
   { title: 'Logs', url: '/logs', icon: FileText },
   { title: 'Manajemen Admin', url: '/admin/users', icon: Users },

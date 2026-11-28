@@ -17,6 +17,7 @@ import DeviceSettings from "./pages/DeviceSettings";
 import DeviceNotifications from "./pages/DeviceNotifications";
 import Alerts from "./pages/Alerts";
 import Logs from "./pages/Logs";
+import Recordings from "./pages/Recordings";
 import AdminUsers from "./pages/AdminUsers";
 import KejadianBanjir from "./pages/KejadianBanjir";
 import WargaTerdampak from "./pages/WargaTerdampak";
@@ -51,6 +52,7 @@ const App = () => (
                   <Route path="/devices" element={<ProtectedRoute><Devices /></ProtectedRoute>} />
                   <Route path="/devices/:id/settings" element={<ProtectedRoute><DeviceSettings /></ProtectedRoute>} />
                   <Route path="/devices/:id/notifications" element={<ProtectedRoute><DeviceNotifications /></ProtectedRoute>} />
+                  <Route path="/recordings" element={<ProtectedRoute><Recordings /></ProtectedRoute>} />
                   <Route path="/alerts" element={<ProtectedRoute><Alerts /></ProtectedRoute>} />
                   <Route path="/logs" element={<ProtectedRoute><Logs /></ProtectedRoute>} />
                   <Route path="/admin/users" element={<ProtectedRoute><AdminUsers /></ProtectedRoute>} />
