@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { StatusBadge } from '@/components/StatusBadge';
+import { CctvRecordingCard } from '@/components/CctvRecordingCard';
 import { ArrowLeft, Video, Save, MessageSquare, ChevronRight, CloudRain, Camera } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
@@ -504,6 +505,8 @@ export default function DeviceSettings() {
             )}
           </div>
         </Card>
+
+        <CctvRecordingCard deviceId={device.id} deploymentSlug={device.deploymentSlug} />
 
         <Card className="border-border bg-card p-4">
           <h3 className="mb-1 font-semibold text-foreground">Interval Pengiriman Data</h3>
