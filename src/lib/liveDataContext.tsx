@@ -37,6 +37,8 @@ interface LiveDataCtx {
   lastUpdated: string | null;
   dataSource: LiveDataSource;
   supabaseError: string | null;
+  /** true setelah fetch awal selesai (berhasil atau gagal); sebelum itu `devices` kosong karena belum dimuat. */
+  devicesLoaded: boolean;
   /** Simpan IP LAN + URL streaming ke Supabase (RPC). */
   updateDeviceCctv: (deviceId: string, payload: DeviceCctvFormPayload) => Promise<void>;
   /** Resolve signed URL untuk device tertentu (agendo pada cctv_image_path). */
@@ -52,6 +54,7 @@ const Ctx = createContext<LiveDataCtx>({
   lastUpdated: null,
   dataSource: 'supabase',
   supabaseError: null,
+  devicesLoaded: false,
   updateDeviceCctv: async () => {
     toast.error('Penyimpanan CCTV tidak tersedia');
   },
@@ -103,6 +106,7 @@ function SupabaseLiveDataProvider({ children }: { children: ReactNode }) {
     [devices],
   );
   const [supabaseError, setSupabaseError] = useState<string | null>(null);
+  const [devicesLoaded, setDevicesLoaded] = useState(false);
   const devicesRef = useRef<Device[]>([]);
   useEffect(() => {
     devicesRef.current = devices;
@@ -125,11 +129,13 @@ function SupabaseLiveDataProvider({ children }: { children: ReactNode }) {
         setHistories(h);
         setAlerts(alertHistory);
         setSupabaseError(null);
+        setDevicesLoaded(true);
       })
       .catch((e: unknown) => {
         if (cancelled) return;
         const msg = e instanceof Error ? e.message : String(e);
         setSupabaseError(msg);
+        setDevicesLoaded(true);
         toast.error('Gagal memuat data SiJagaKali', { description: msg });
       });
 
@@ -385,6 +391,7 @@ function SupabaseLiveDataProvider({ children }: { children: ReactNode }) {
         lastUpdated,
         dataSource: 'supabase',
         supabaseError,
+        devicesLoaded,
         updateDeviceCctv,
         refreshCctvSignedUrl,
         refreshDashboard,
