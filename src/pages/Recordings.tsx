@@ -33,6 +33,27 @@ export function formatSize(bytes: number): string {
   return `${(bytes / 1e6).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
 }
 
+/** Plain words for a failed row. Error strings come from sijagakali-api cctv-recorder: 'upload gagal: …' (uploader,
+ *  after retries ran out), 'recorder restart' (recover), and 'klip kosong' / 'ffmpeg berhenti' / ffmpeg stderr (failed start). */
+export function failureLabel(error: string | null): string {
+  const e = error?.trim() ?? '';
+  if (!e) return 'gagal';
+  if (e.startsWith('upload gagal')) return 'gagal diunggah';
+  if (e === 'recorder restart') return 'terputus saat server dimulai ulang';
+  return 'kamera tidak tersambung';
+}
+
+/** Consecutive failed rows with the same plain label become one group; every other row stands alone. */
+export function groupRows(rows: Recording[]): Recording[][] {
+  const out: Recording[][] = [];
+  for (const r of rows) {
+    const last = out[out.length - 1];
+    if (r.status === 'failed' && last?.[0].status === 'failed' && failureLabel(last[0].error) === failureLabel(r.error)) last.push(r);
+    else out.push([r]);
+  }
+  return out;
+}
+
 const todayWIB = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -146,8 +167,10 @@ export default function Recordings() {
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">Belum ada rekaman pada tanggal ini.</p>
         ) : (
           <ul>
-            {rows.map((r) => {
+            {groupRows(rows).map((g) => {
+              const r = g[0];
               const t = TRIGGER[r.trigger];
+              const mixed = g.some((x) => x.trigger !== r.trigger);
               const time = formatTimeWIB(r.startedAt);
               const inProgress = r.status === 'recording' || r.status === 'uploading';
               return (
@@ -155,8 +178,12 @@ export default function Recordings() {
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <span className="font-mono text-sm text-foreground">{time}</span>
                     <span className={`inline-flex min-w-[5rem] items-center gap-1.5 text-sm ${t.text}`}>
-                      <span className={`h-2 w-2 rounded-full ${t.dot}`} />
-                      {t.label}
+                      {!mixed && (
+                        <>
+                          <span className={`h-2 w-2 rounded-full ${t.dot}`} />
+                          {t.label}
+                        </>
+                      )}
                     </span>
                     {r.status === 'uploaded' ? (
                       <>
@@ -192,8 +219,9 @@ export default function Recordings() {
                         {r.status === 'recording' ? 'sedang merekam…' : 'sedang diunggah…'}
                       </span>
                     ) : (
-                      <span className="text-sm text-destructive" title={r.error ?? undefined}>
-                        {r.error ? `gagal diunggah (${r.error})` : 'gagal diunggah'}
+                      <span className="text-sm text-destructive" title={[...new Set(g.map((x) => x.error).filter(Boolean))].join('\n') || undefined}>
+                        {failureLabel(r.error)}
+                        {g.length > 1 && ` · ${g.length} kali · ${formatTimeWIB(g[g.length - 1].startedAt)}–${time}`}
                       </span>
                     )}
                   </div>

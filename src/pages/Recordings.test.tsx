@@ -22,7 +22,7 @@ vi.mock('@/lib/liveDataContext', () => ({
 vi.mock('@/components/AppLayout', () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock('sonner', () => ({ toast: { error: mocks.toastError } }));
 
-import Recordings, { formatDuration, formatSize } from './Recordings';
+import Recordings, { failureLabel, formatDuration, formatSize, groupRows } from './Recordings';
 
 const rec = (over: Partial<Recording>): Recording => ({
   id: 'r1',
@@ -46,6 +46,24 @@ describe('format helpers', () => {
   });
 });
 
+describe('failure labels', () => {
+  it('maps backend error strings to plain words', () => {
+    expect(failureLabel('ffmpeg berhenti')).toBe('kamera tidak tersambung');
+    expect(failureLabel('klip kosong')).toBe('kamera tidak tersambung');
+    expect(failureLabel('rtsp://cam: Connection timed out')).toBe('kamera tidak tersambung');
+    expect(failureLabel('upload gagal: R2 503')).toBe('gagal diunggah');
+    expect(failureLabel('recorder restart')).toBe('terputus saat server dimulai ulang');
+    expect(failureLabel(null)).toBe('gagal');
+    expect(failureLabel('  ')).toBe('gagal');
+  });
+
+  it('groups consecutive failures with the same label only', () => {
+    const f = (id: string, error: string) => rec({ id, status: 'failed', error });
+    const g = groupRows([f('1', 'ffmpeg berhenti'), f('2', 'klip kosong'), rec({ id: '3' }), f('4', 'ffmpeg berhenti'), f('5', 'upload gagal: x')]);
+    expect(g.map((x) => x.map((r) => r.id))).toEqual([['1', '2'], ['3'], ['4'], ['5']]);
+  });
+});
+
 describe('Recordings page', () => {
   beforeEach(() => {
     mocks.fetchRecordings.mockReset();
@@ -61,16 +79,29 @@ describe('Recordings page', () => {
     mocks.fetchRecordings.mockResolvedValue([
       rec({ id: 'a' }),
       rec({ id: 'b', trigger: 'siaga', status: 'recording', endedAt: null, bytes: null }),
-      rec({ id: 'c', status: 'failed', error: 'R2 down', endedAt: null, bytes: null }),
+      rec({ id: 'c', status: 'failed', error: 'upload gagal: R2 down', endedAt: null, bytes: null }),
     ]);
     render(<Recordings />);
     expect(await screen.findAllByText('Orang')).toHaveLength(2);
     expect(screen.getByText('Siaga')).toBeInTheDocument();
     expect(screen.getByText('sedang merekam…')).toBeInTheDocument();
-    expect(screen.getByText('gagal diunggah (R2 down)')).toHaveAttribute('title', 'R2 down');
+    expect(screen.getByText('gagal diunggah')).toHaveAttribute('title', 'upload gagal: R2 down');
     expect(screen.getAllByText('14.32')).toHaveLength(3);
     expect(screen.getAllByRole('button', { name: /Putar/ })).toHaveLength(1);
     expect(mocks.fetchRecordings).toHaveBeenCalledWith(expect.anything(), 'bojong', 'dev1', expect.stringMatching(/^\d{4}-\d\d-\d\d$/));
+  });
+
+  it('collapses repeated camera failures into one line', async () => {
+    const f = (id: string, startedAt: string, error: string) => rec({ id, startedAt, status: 'failed', error, endedAt: null, bytes: null });
+    mocks.fetchRecordings.mockResolvedValue([
+      f('x3', '2026-11-29T03:10:00Z', 'Connection refused'),
+      f('x2', '2026-11-29T02:40:00Z', 'ffmpeg berhenti'),
+      f('x1', '2026-11-29T02:05:00Z', 'ffmpeg berhenti'),
+    ]);
+    render(<Recordings />);
+    const line = await screen.findByText('kamera tidak tersambung · 3 kali · 09.05–10.10');
+    expect(line).toHaveAttribute('title', 'Connection refused\nffmpeg berhenti');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
   it('plays a clip inline', async () => {

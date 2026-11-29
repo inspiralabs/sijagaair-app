@@ -3,6 +3,17 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ChevronDown, Save, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
@@ -33,8 +44,8 @@ const STATUS: Record<FloodStatus, { label: string; text: string; dot: string }> 
 };
 const STATUSES: FloodStatus[] = ['waspada', 'siaga', 'bahaya'];
 const ROW = 'sm:grid-cols-[5.5rem_1fr_3rem_4.5rem] sm:gap-3'; // kolom tabel status air (desktop)
-// ponytail: asumsi snapshot berkala 1,2 GB + tonton live 1 GB per bulan; ganti angka terukur bila ada.
-const BASE_DAY_GB = (1.2 + 1.0) / 30;
+// ponytail: pemakaian lokasi tanpa rekaman (sensor, snapshot, live), terukur ±0,75 GB/hari; knob kalibrasi, ubah bila pola berubah.
+const BASE_DAY_GB = 0.75;
 const POST_OPTIONS = [
   { sec: 30, label: '30 detik' },
   { sec: 60, label: '1 menit' },
@@ -95,6 +106,11 @@ function validate(f: Form): string | null {
     const { clipMin, everyMin, continuous } = f.patterns[s];
     if (!num(clipMin) || (!continuous && !num(everyMin))) return 'Isi semua angka dulu.';
   }
+  for (const s of STATUSES) {
+    const { clipMin, everyMin, continuous } = f.patterns[s];
+    if (!Number.isInteger(clipMin) || (!continuous && !Number.isInteger(everyMin))) return 'Isi menit dengan angka bulat.';
+  }
+  if (!Number.isInteger(f.kbps)) return 'Bitrate harus angka bulat.';
   for (const s of STATUSES) {
     const { clipMin, everyMin, continuous } = f.patterns[s];
     if (clipMin < 0 || clipMin > 60) return `Lama rekam ${STATUS[s].label} 0–60 menit.`;
@@ -269,7 +285,9 @@ export function CctvRecordingCard({ deviceId, deploymentSlug }: { deviceId: stri
         ) : (
           <p className={`mt-0.5 text-2xl font-bold tabular-nums ${remainTone}`}>±{gb(remainingMb)}</p>
         )}
-        <p className="mt-1 text-sm text-muted-foreground">Terpakai bulan ini {fmt((quota?.monthBytes ?? 0) / 1e9)} GB</p>
+        {quota?.smsAt && quota.bytesSinceSms != null && (
+          <p className="mt-1 text-sm text-muted-foreground">Terpakai sejak SMS Tri: {fmt(quota.bytesSinceSms / 1e9)} GB</p>
+        )}
         {quota?.smsAt && quota.smsText && (
           <details className="group mt-2">
             <summary className="flex cursor-pointer list-none items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
@@ -288,9 +306,25 @@ export function CctvRecordingCard({ deviceId, deploymentSlug }: { deviceId: stri
           <div>
             <p className="font-semibold text-status-bahaya">Rekaman berhenti: kuota hampir habis</p>
             <p className="mt-0.5 text-foreground">Sensor air dan live tetap jalan. Setelah kuota diisi ulang, rekaman jalan lagi sendiri.</p>
-            <Button type="button" variant="outline" size="sm" className="mt-2" disabled={resuming} onClick={() => void handleResume()}>
-              {resuming ? 'Memproses...' : 'Lanjutkan rekaman'}
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button type="button" variant="outline" size="sm" className="mt-2" disabled={resuming}>
+                  {resuming ? 'Memproses...' : 'Lanjutkan rekaman'}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Lanjutkan rekaman?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Rekaman akan jalan terus sampai ada SMS kuota baru dari Tri. Kalau kuota habis, sensor air ikut putus.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Batal</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => void handleResume()}>Lanjutkan</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </div>
       )}
@@ -384,7 +418,7 @@ export function CctvRecordingCard({ deviceId, deploymentSlug }: { deviceId: stri
               </SelectContent>
             </Select>
           </div>
-          {remainingMb != null && !pause && Number.isFinite(daysAt('bahaya')) && (
+          {remainingMb != null && !pause && usableGb > 0 && Number.isFinite(daysAt('bahaya')) && (
             <p className="mt-3 text-sm text-foreground">
               Sisa kuota cukup untuk ±<b>{fmt(daysAt('bahaya'), 0)} hari</b> banjir Bahaya, atau ±<b>{fmt(daysAt('siaga'), 0)} hari</b> Siaga.
             </p>

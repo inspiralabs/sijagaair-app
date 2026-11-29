@@ -82,14 +82,26 @@ describe('CctvRecordingCard', () => {
     expect(await screen.findByText('Disimpan 30 hari')).toBeInTheDocument();
   });
 
-  it('low quota: red box, and "Lanjutkan rekaman" calls overrideQuota then reloads quota', async () => {
+  it('low quota: red box, and "Lanjutkan rekaman" asks first, then calls overrideQuota and reloads quota', async () => {
     setup(cfg({ recEnabled: true }), quota({ smsRemainingMb: 300 }));
     expect(await screen.findByText('Rekaman berhenti: kuota hampir habis')).toBeInTheDocument();
     api.overrideQuota.mockResolvedValue({ ok: true, override_at: 'x' });
     fireEvent.click(screen.getByRole('button', { name: 'Lanjutkan rekaman' }));
+    expect(await screen.findByText('Lanjutkan rekaman?')).toBeInTheDocument();
+    expect(screen.getByText(/sampai ada SMS kuota baru dari Tri\. Kalau kuota habis, sensor air ikut putus\./)).toBeInTheDocument();
+    expect(api.overrideQuota).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjutkan' }));
     await waitFor(() => expect(api.overrideQuota).toHaveBeenCalledWith('tkn', 'slug'));
     await waitFor(() => expect(api.fetchSiteQuota).toHaveBeenCalledTimes(2));
     expect(toastMock.success).toHaveBeenCalled();
+  });
+
+  it('cancelling the confirmation does not resume recording', async () => {
+    setup(cfg({ recEnabled: true }), quota({ smsRemainingMb: 300 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Lanjutkan rekaman' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Batal' }));
+    await waitFor(() => expect(screen.queryByText('Lanjutkan rekaman?')).toBeNull());
+    expect(api.overrideQuota).not.toHaveBeenCalled();
   });
 
   it('stale quota: amber box without button', async () => {
@@ -109,10 +121,30 @@ describe('CctvRecordingCard', () => {
     expect(await screen.findByText('Belum ada info sisa kuota dari Tri')).toBeInTheDocument();
   });
 
-  it('shows remaining quota and month usage', async () => {
-    setup(cfg(), quota({ smsRemainingMb: 10900 }));
-    expect(await screen.findByText('±10,9 GB')).toBeInTheDocument();
-    expect(screen.getByText(/Terpakai bulan ini 5,2 GB/)).toBeInTheDocument();
+  it('shows remaining quota and usage since the Tri SMS', async () => {
+    setup(cfg(), quota({ smsRemainingMb: 10900, bytesSinceSms: 1.2e9 }));
+    expect(await screen.findByText('±9,7 GB')).toBeInTheDocument();
+    expect(screen.getByText('Terpakai sejak SMS Tri: 1,2 GB')).toBeInTheDocument();
+    expect(screen.queryByText(/bulan ini/)).toBeNull();
+  });
+
+  it('hides usage since SMS when there is no SMS', async () => {
+    setup(cfg(), quota({ smsRemainingMb: null, smsAt: null, smsText: null }));
+    await screen.findByText('Belum ada info sisa kuota dari Tri');
+    expect(screen.queryByText(/Terpakai sejak SMS/)).toBeNull();
+  });
+
+  it('days estimate uses the 0,75 GB/day baseline', async () => {
+    const noFlood = { recWaspadaClipMin: 0, recSiagaClipMin: 0, recBahayaClipMin: 0 };
+    setup(cfg(noFlood), quota({ smsRemainingMb: 8500 })); // 7,5 GB usable above the 1 GB reserve
+    await screen.findByText('Disimpan 30 hari');
+    expect(screen.getByText(/Sisa kuota cukup untuk/).textContent).toBe('Sisa kuota cukup untuk ±10 hari banjir Bahaya, atau ±10 hari Siaga.');
+  });
+
+  it('hides the days estimate when nothing is left above the reserve', async () => {
+    setup(cfg(), quota({ smsRemainingMb: 900 }));
+    await screen.findByText('Disimpan 30 hari');
+    expect(screen.queryByText(/Sisa kuota cukup untuk/)).toBeNull();
   });
 
   it('changing "1 menit" to "2 menit" then Simpan saves recHumanPostSec 120', async () => {
@@ -150,6 +182,31 @@ describe('CctvRecordingCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
     expect(toastMock.error).toHaveBeenCalledWith('Isi semua angka dulu.');
     expect(api.saveRecSettings).not.toHaveBeenCalled();
+  });
+
+  it('blocks save when a minute field has decimals', async () => {
+    setup(cfg(), quota());
+    fireEvent.change(await screen.findByLabelText('Lama rekam Siaga (menit)'), { target: { value: '1.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    expect(toastMock.error).toHaveBeenCalledWith('Isi menit dengan angka bulat.');
+    expect(api.saveRecSettings).not.toHaveBeenCalled();
+  });
+
+  it('blocks save when bitrate has decimals', async () => {
+    setup(cfg(), quota());
+    fireEvent.change(await screen.findByLabelText('Bitrate kamera (kbps)'), { target: { value: '512.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    expect(toastMock.error).toHaveBeenCalledWith('Bitrate harus angka bulat.');
+    expect(api.saveRecSettings).not.toHaveBeenCalled();
+  });
+
+  it('allows a decimal GB cap', async () => {
+    setup(cfg(), quota());
+    api.saveRecSettings.mockResolvedValue(undefined);
+    fireEvent.change(await screen.findByLabelText('Batas harian (GB)'), { target: { value: '0.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    await waitFor(() => expect(api.saveRecSettings).toHaveBeenCalled());
+    expect(api.saveRecSettings.mock.calls[0][3]).toMatchObject({ recFloodDailyCapMb: 500 });
   });
 
   it('blocks save when clip is longer than the interval', async () => {
