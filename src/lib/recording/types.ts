@@ -26,11 +26,13 @@ export type SiteQuota = {
   smsCount: number;
   overrideAt: string | null;
   updatedAt: string | null;
+  packageName: string | null;
+  packageExpiresAt: string | null;
 };
 
 export type Recording = {
   id: string;
-  trigger: 'human' | 'waspada' | 'siaga' | 'bahaya';
+  trigger: 'human' | 'waspada' | 'siaga' | 'bahaya' | 'manual';
   startedAt: string;
   endedAt: string | null;
   bytes: number | null;

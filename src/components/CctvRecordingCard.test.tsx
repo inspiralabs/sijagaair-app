@@ -46,6 +46,8 @@ const quota = (o: Partial<SiteQuota> = {}): SiteQuota => ({
   smsCount: 1,
   overrideAt: null,
   updatedAt: null,
+  packageName: null,
+  packageExpiresAt: null,
   ...o,
 });
 
@@ -237,5 +239,15 @@ describe('CctvRecordingCard', () => {
     resolveOld(cfg({ recHumanPostSec: 300 }));
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByRole('combobox', { name: 'Lama rekam setelah orang pergi' })).toHaveTextContent('2 menit');
+  });
+});
+
+describe('CctvRecordingCard package expiry', () => {
+  afterEach(() => cleanup());
+  it('shows when the Tri package expires', async () => {
+    api.fetchRecConfig.mockResolvedValue(cfg());
+    api.fetchSiteQuota.mockResolvedValue(quota({ packageName: 'Happy 310GB', packageExpiresAt: '2026-12-27T13:11:00Z' }));
+    render(<CctvRecordingCard deviceId="node-001" deploymentSlug="slug" />);
+    expect(await screen.findByText(/Paket aktif sampai/)).toBeTruthy();
   });
 });

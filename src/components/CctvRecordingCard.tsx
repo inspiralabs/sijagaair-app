@@ -288,6 +288,9 @@ export function CctvRecordingCard({ deviceId, deploymentSlug }: { deviceId: stri
         {quota?.smsAt && quota.bytesSinceSms != null && (
           <p className="mt-1 text-sm text-muted-foreground">Terpakai sejak SMS Tri: {fmt(quota.bytesSinceSms / 1e9)} GB</p>
         )}
+        {quota?.packageExpiresAt && (
+          <p className="mt-1 text-sm text-muted-foreground">Paket aktif sampai {formatWIB(quota.packageExpiresAt)}</p>
+        )}
         {quota?.smsAt && quota.smsText && (
           <details className="group mt-2">
             <summary className="flex cursor-pointer list-none items-center gap-1 text-sm text-muted-foreground hover:text-foreground">

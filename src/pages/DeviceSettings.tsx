@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { StatusBadge } from '@/components/StatusBadge';
 import { CctvRecordingCard } from '@/components/CctvRecordingCard';
+import { RecordVideoButton } from '@/components/RecordVideoButton';
 import { ArrowLeft, Video, Save, MessageSquare, ChevronRight, CloudRain, Camera } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
@@ -500,6 +501,7 @@ export default function DeviceSettings() {
               <Camera className="h-4 w-4" />
               {snapshotLoading ? 'Mengambil...' : 'Ambil snapshot'}
             </Button>
+            <RecordVideoButton deviceId={device.id} deploymentSlug={device.deploymentSlug} disabled={!cctvLocalIp.trim()} />
             {snapshotUrl && (
               <img src={snapshotUrl} alt={`Snapshot ${device.name}`} className="w-full rounded-lg border border-border" />
             )}

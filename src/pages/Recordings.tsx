@@ -20,6 +20,7 @@ const TRIGGER: Record<Recording['trigger'], { label: string; text: string; dot: 
   waspada: { label: 'Waspada', text: 'text-status-waspada', dot: 'bg-status-waspada' },
   siaga: { label: 'Siaga', text: 'text-status-siaga', dot: 'bg-status-siaga' },
   bahaya: { label: 'Bahaya', text: 'text-status-bahaya', dot: 'bg-status-bahaya' },
+  manual: { label: 'Manual', text: 'text-foreground', dot: 'bg-muted-foreground' },
 };
 
 export function formatDuration(startedAt: string, endedAt: string): string {
