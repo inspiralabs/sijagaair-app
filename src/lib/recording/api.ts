@@ -59,6 +59,8 @@ export async function fetchSiteQuota(supabase: SijagakaliClient, slug: string): 
     smsRemainingMb: numOrNull(r.sms_remaining_mb),
     smsCount: num(r.sms_count ?? 0),
     overrideAt: (r.override_at as string | null) ?? null,
+    packageName: (r.package_name as string | null) ?? null,
+    packageExpiresAt: (r.package_expires_at as string | null) ?? null,
     updatedAt: (r.updated_at as string | null) ?? null,
   };
 }
@@ -135,4 +137,10 @@ export const overrideQuota = (token: string, slug: string) =>
   call<{ ok: boolean; override_at: string }>(token, '/api/site-quota/override', {
     method: 'POST',
     body: { deployment_slug: slug },
+  });
+
+export const recordVideo = (token: string, deviceId: string, slug: string, seconds: number) =>
+  call<{ ok: boolean; until: string }>(token, `/api/cctv/${encodeURIComponent(deviceId)}/record`, {
+    method: 'POST',
+    body: { deployment_slug: slug, seconds },
   });
