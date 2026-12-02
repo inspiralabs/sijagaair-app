@@ -6,11 +6,13 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/lib/authContext';
 import { useLiveData } from '@/lib/liveDataContext';
 import { getSupabase } from '@/lib/supabase';
 import { getDefaultDeploymentSlug } from '@/lib/sijagakaliEnv';
 import { fetchRecordings, getClipUrl } from '@/lib/recording/api';
+import { getSignedUrl } from '@/lib/sijagakali/signedUrlCache';
 import type { Recording } from '@/lib/recording/types';
 import { formatTimeWIB } from '@/lib/utils';
 
@@ -70,6 +72,7 @@ export default function Recordings() {
   const [reloadKey, setReloadKey] = useState(0);
   const [playing, setPlaying] = useState<{ id: string; url: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<{ url: string; title: string } | null>(null);
 
   const device = devices.find((d) => d.id === selectedId) ?? devices[0];
   const deviceId = device?.id;
@@ -133,6 +136,15 @@ export default function Recordings() {
     [accessToken],
   );
 
+  const showPhoto = useCallback(async (r: Recording, title: string) => {
+    if (!r.detectImagePath) return;
+    setBusy(`foto:${r.id}`);
+    const url = await getSignedUrl(r.detectImagePath);
+    setBusy(null);
+    if (url) setPhoto({ url, title });
+    else toast.error('Foto tidak bisa dibuka');
+  }, []);
+
   return (
     <AppLayout>
       <div className="mb-4">
@@ -186,6 +198,12 @@ export default function Recordings() {
                         </>
                       )}
                     </span>
+                    {r.detectStatus === 'person' && (
+                      <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">
+                        {r.personCount ? `${r.personCount} orang` : 'ada orang'}
+                      </span>
+                    )}
+                    {r.detectStatus === 'running' && <span className="text-xs text-muted-foreground">Memeriksa…</span>}
                     {r.status === 'uploaded' ? (
                       <>
                         <span className="text-sm text-muted-foreground">
@@ -193,6 +211,18 @@ export default function Recordings() {
                           {r.bytes != null && ` · ${formatSize(r.bytes)}`}
                         </span>
                         <div className="ml-auto flex gap-2">
+                          {r.detectStatus === 'person' && r.detectImagePath && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              aria-label={`Foto orang ${time}`}
+                              disabled={busy === `foto:${r.id}`}
+                              onClick={() => showPhoto(r, `Foto orang · ${time}`)}
+                            >
+                              {busy === `foto:${r.id}` && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
+                              Foto
+                            </Button>
+                          )}
                           <Button
                             variant="outline"
                             size="sm"
@@ -235,6 +265,18 @@ export default function Recordings() {
           </ul>
         )}
       </Card>
+
+      <Dialog open={!!photo} onOpenChange={(o) => !o && setPhoto(null)}>
+        <DialogContent className="flex max-h-[96vh] w-[min(96vw,1280px)] max-w-[96vw] flex-col gap-0 overflow-hidden border-0 p-0 sm:rounded-xl">
+          <DialogHeader className="shrink-0 space-y-0 border-b border-border bg-card px-4 py-3 pr-12 sm:px-5 sm:pr-14">
+            <DialogTitle className="text-left text-base font-semibold sm:text-lg">{photo?.title}</DialogTitle>
+            <DialogDescription className="text-left text-xs">Kotak menandai orang yang terlihat</DialogDescription>
+          </DialogHeader>
+          <div className="flex min-h-0 flex-1 items-center justify-center bg-black p-3">
+            {photo && <img src={photo.url} alt={photo.title} className="max-h-[80vh] max-w-full object-contain" />}
+          </div>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 }

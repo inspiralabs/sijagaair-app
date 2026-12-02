@@ -38,4 +38,9 @@ export type Recording = {
   bytes: number | null;
   status: 'recording' | 'uploading' | 'uploaded' | 'failed';
   error: string | null;
+  /** Hasil cek YOLO di server untuk klip 'human'; null = belum/tidak dicek. */
+  detectStatus: 'running' | 'person' | 'none' | 'error' | null;
+  personCount: number | null;
+  /** Path di bucket gambar CCTV, foto dengan kotak di tiap orang. */
+  detectImagePath: string | null;
 };
