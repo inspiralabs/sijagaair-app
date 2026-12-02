@@ -76,7 +76,7 @@ export async function fetchRecordings(
   const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
   const { data, error } = await supabase
     .from('cctv_recordings')
-    .select('id, trigger, started_at, ended_at, bytes, status, error')
+    .select('id, trigger, started_at, ended_at, bytes, status, error, detect_status, person_count, detect_image_path')
     .eq('deployment_slug', slug)
     .eq('device_id', deviceId)
     .gte('started_at', start.toISOString())
@@ -92,6 +92,9 @@ export async function fetchRecordings(
     bytes: numOrNull(r.bytes),
     status: r.status as Recording['status'],
     error: (r.error as string | null) ?? null,
+    detectStatus: (r.detect_status as Recording['detectStatus']) ?? null,
+    personCount: numOrNull(r.person_count),
+    detectImagePath: (r.detect_image_path as string | null) ?? null,
   }));
 }
 

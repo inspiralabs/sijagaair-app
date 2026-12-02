@@ -5,6 +5,7 @@ import type { Recording } from '@/lib/recording/types';
 const mocks = vi.hoisted(() => ({
   fetchRecordings: vi.fn(),
   getClipUrl: vi.fn(),
+  getSignedUrl: vi.fn(),
   toastError: vi.fn(),
   supabase: { current: {} as object | null },
   live: { devices: [{ id: 'dev1', name: 'Kali Bojong', deploymentSlug: 'bojong' }] as object[], devicesLoaded: true },
@@ -14,6 +15,7 @@ vi.mock('@/lib/recording/api', () => ({
   fetchRecordings: mocks.fetchRecordings,
   getClipUrl: mocks.getClipUrl,
 }));
+vi.mock('@/lib/sijagakali/signedUrlCache', () => ({ getSignedUrl: mocks.getSignedUrl }));
 vi.mock('@/lib/supabase', () => ({ getSupabase: () => mocks.supabase.current }));
 vi.mock('@/lib/authContext', () => ({ useAuth: () => ({ accessToken: 'tok' }) }));
 vi.mock('@/lib/liveDataContext', () => ({
@@ -32,6 +34,9 @@ const rec = (over: Partial<Recording>): Recording => ({
   bytes: 5_200_000,
   status: 'uploaded',
   error: null,
+  detectStatus: null,
+  personCount: null,
+  detectImagePath: null,
   ...over,
 });
 
@@ -68,6 +73,7 @@ describe('Recordings page', () => {
   beforeEach(() => {
     mocks.fetchRecordings.mockReset();
     mocks.getClipUrl.mockReset();
+    mocks.getSignedUrl.mockReset();
     mocks.toastError.mockReset();
     mocks.supabase.current = {};
     mocks.live.devices = [{ id: 'dev1', name: 'Kali Bojong', deploymentSlug: 'bojong' }];
@@ -133,6 +139,30 @@ describe('Recordings page', () => {
     await waitFor(() => expect(window.location.href).toBe('https://r2/x.mp4?dl=1'));
     expect(mocks.getClipUrl).toHaveBeenCalledWith('tok', 'a', true);
     Object.defineProperty(window, 'location', { value: original, writable: true, configurable: true });
+  });
+
+  it('shows the person count and opens the detection photo', async () => {
+    mocks.fetchRecordings.mockResolvedValue([
+      rec({ id: 'a', detectStatus: 'person', personCount: 2, detectImagePath: 'detections/bojong/dev1/a.jpg' }),
+      rec({ id: 'b', detectStatus: 'running' }),
+      rec({ id: 'c', detectStatus: 'none' }),
+    ]);
+    mocks.getSignedUrl.mockResolvedValue('https://storage/a.jpg');
+    render(<Recordings />);
+    expect(await screen.findByText('2 orang')).toBeInTheDocument();
+    expect(screen.getByText('Memeriksa…')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Foto/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Foto orang 14.32' }));
+    expect(await screen.findByRole('img', { name: 'Foto orang · 14.32' })).toHaveAttribute('src', 'https://storage/a.jpg');
+    expect(mocks.getSignedUrl).toHaveBeenCalledWith('detections/bojong/dev1/a.jpg');
+  });
+
+  it('toasts when the detection photo cannot be opened', async () => {
+    mocks.fetchRecordings.mockResolvedValue([rec({ id: 'a', detectStatus: 'person', personCount: 1, detectImagePath: 'x.jpg' })]);
+    mocks.getSignedUrl.mockResolvedValue(null);
+    render(<Recordings />);
+    fireEvent.click(await screen.findByRole('button', { name: /Foto orang/ }));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('Foto tidak bisa dibuka'));
   });
 
   it('shows empty text', async () => {
