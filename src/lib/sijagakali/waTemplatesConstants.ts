@@ -14,9 +14,10 @@ export const WA_DEFAULT_NORMAL = `━━━━━━━━━━━━━━━�
 ━━━━━━━━━━━━━━━━━━━━
 
 📏 *Tinggi Muka Air*
-  Saat ini : *{level_cm} cm* (~{level_m} m)
+  Saat ini : *{tinggi_air}*
   Ambang waspada : {batas_waspada} cm
   Ambang siaga : {batas_siaga} cm
+{sumber}
 
 🟢 *Status: NORMAL*
 Kondisi aman. Tidak ada ancaman banjir.
@@ -35,9 +36,10 @@ export const WA_DEFAULT_WASPADA = `━━━━━━━━━━━━━━━
 ━━━━━━━━━━━━━━━━━━━━
 
 📏 *Tinggi Muka Air*
-  Saat ini : *{level_cm} cm* (~{level_m} m)  ⬆️ naik {selisih} cm
+  Saat ini : *{tinggi_air}*  ⬆️ naik {selisih} cm
   Ambang waspada : {batas_waspada} cm ✅ Terlampaui
   Ambang siaga : {batas_siaga} cm
+{sumber}
 
 🟡 *Status: WASPADA*
 Air mulai meningkat. Harap pantau kondisi sekitar
@@ -58,8 +60,9 @@ export const WA_DEFAULT_SIAGA = `🚨🚨🚨 *PERINGATAN BAHAYA* 🚨🚨🚨
 ━━━━━━━━━━━━━━━━━━━━
 
 📏 *Tinggi Muka Air*
-  Saat ini : ⚠️ *{level_cm} cm* (~{level_m} m)
+  Saat ini : ⚠️ *{tinggi_air}*
   Ambang siaga : {batas_siaga} cm — 🔴 TERLAMPAUI
+{sumber}
 
 🔴 *Status: SIAGA*
 Ketinggian air sudah melewati batas siaga.
@@ -84,8 +87,9 @@ export const WA_DEFAULT_BAHAYA = `🚨🚨🚨 *PERINGATAN BAHAYA* 🚨🚨🚨
 ━━━━━━━━━━━━━━━━━━━━
 
 📏 *Tinggi Muka Air*
-  Saat ini : ⚠️ *{level_cm} cm* (~{level_m} m)
+  Saat ini : ⚠️ *{tinggi_air}*
   Ambang bahaya : {batas_bahaya} cm — 🔴 TERLAMPAUI
+{sumber}
 
 🔴 *Status: BAHAYA*
 Ketinggian air sudah melewati batas bahaya.
@@ -110,6 +114,7 @@ export const PLACEHOLDERS = [
   '{device_id}',
   '{level_cm}',
   '{level_m}',
+  '{tinggi_air}',
   '{status}',
   '{waktu}',
   '{dashboard_url}',
@@ -121,6 +126,7 @@ export const PLACEHOLDERS = [
   '{kontak_petugas}',
   '{no_bpbd}',
   '{no_posko}',
+  '{sumber}',
 ] as const;
 
 export type TemplateField = 'normal' | 'waspada' | 'siaga' | 'bahaya';
